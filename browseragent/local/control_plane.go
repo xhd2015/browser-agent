@@ -88,26 +88,65 @@ func apiError(status int, body []byte) error {
 }
 
 func (c *HTTPControlPlane) Health(ctx context.Context, baseURL string) (bool, error) {
-	status, body, err := c.doJSON(ctx, http.MethodGet, trimBase(baseURL)+"/v1/health", nil)
+	hp, err := c.DaemonHealth(ctx, baseURL)
 	if err != nil {
 		return false, err
 	}
-	if status != http.StatusOK {
-		return false, fmt.Errorf("health: status %d", status)
-	}
-	var out map[string]any
-	if err := json.Unmarshal(body, &out); err != nil {
-		return false, fmt.Errorf("health: invalid JSON: %w", err)
-	}
-	ok, _ := out["ok"].(bool)
-	product, _ := out["product"].(string)
-	if !ok {
+	if !hp.OK {
 		return false, fmt.Errorf("health: daemon reported not ok")
 	}
-	if product != "" && product != core.ProductName {
-		return false, fmt.Errorf("health: unexpected product %q", product)
+	if hp.Product != "" && hp.Product != core.ProductName {
+		return false, fmt.Errorf("health: unexpected product %q", hp.Product)
 	}
 	return true, nil
+}
+
+// DaemonHealth reads the control-plane health payload, including the base
+// directory that owns the daemon.
+func (c *HTTPControlPlane) DaemonHealth(ctx context.Context, baseURL string) (core.DaemonHealth, error) {
+	status, body, err := c.doJSON(ctx, http.MethodGet, trimBase(baseURL)+"/v1/health", nil)
+	if err != nil {
+		return core.DaemonHealth{}, err
+	}
+	if status != http.StatusOK {
+		return core.DaemonHealth{}, fmt.Errorf("health: status %d", status)
+	}
+	var hp core.DaemonHealth
+	if err := json.Unmarshal(body, &hp); err != nil {
+		return core.DaemonHealth{}, fmt.Errorf("health: invalid JSON: %w", err)
+	}
+	return hp, nil
+}
+
+// ListExtensionConnections returns connected direct-mode extension instances
+// from /v1/connections. Older daemons without this endpoint return none.
+func (c *HTTPControlPlane) ListExtensionConnections(ctx context.Context, baseURL string) ([]string, error) {
+	status, body, err := c.doJSON(ctx, http.MethodGet, trimBase(baseURL)+"/v1/connections", nil)
+	if err != nil {
+		return nil, err
+	}
+	if status == http.StatusNotFound {
+		return nil, nil
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("GET /v1/connections: status %d", status)
+	}
+	var payload struct {
+		Connections []struct {
+			InstanceID string `json:"instance_id"`
+			Connected  bool   `json:"connected"`
+		} `json:"connections"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("GET /v1/connections: invalid JSON: %w", err)
+	}
+	var out []string
+	for _, connection := range payload.Connections {
+		if connection.Connected {
+			out = append(out, connection.InstanceID)
+		}
+	}
+	return out, nil
 }
 
 func (c *HTTPControlPlane) CreateSession(ctx context.Context, baseURL string, req core.CreateSessionRequest) (core.CreateSessionResult, error) {

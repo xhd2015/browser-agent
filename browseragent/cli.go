@@ -122,6 +122,9 @@ session new flags:
   --no-wait                  Skip waiting for extension connection
   --no-wakeup-workaround     Do not open the background wakeup tab on attach stall.
                              Default: open a quiet background wakeup tab when needed.
+  --takeover-foreign-daemon  Stop a daemon on the same control port that belongs
+                             to another base dir, only when no browser session
+                             is connected.
 
 open-managed-chrome flags:
   --root <dir>               Managed Chrome root (default: ~/.browser-agent/managed-chrome)
@@ -539,6 +542,7 @@ func cliSessionNew(args []string, env map[string]string, stdout, stderr io.Write
 	noOpenChrome := flagBool(args, "--no-open-chrome")
 	noWait := flagBool(args, "--no-wait")
 	noWakeupWorkaround := flagBool(args, "--no-wakeup-workaround")
+	takeoverForeignDaemon := flagBool(args, "--takeover-foreign-daemon")
 	adhocBrowserProfile := flagBool(args, "--adhoc-browser-profile")
 	browserFlag := flagString(args, "--browser")
 	addr := sessionNewAddrFromFlags(args)
@@ -557,16 +561,17 @@ func cliSessionNew(args []string, env map[string]string, stdout, stderr io.Write
 	}
 
 	cfg := SessionNewConfig{
-		BaseDir:             baseDir,
-		Addr:                addr,
-		SessionID:           sessionID,
-		Browser:             browser,
-		NoOpenChrome:        noOpenChrome,
-		NoWait:              noWait,
-		NoWakeupWorkaround:  noWakeupWorkaround,
-		AdhocBrowserProfile: adhocBrowserProfile,
-		Stdout:              stdout,
-		Stderr:              stderr,
+		BaseDir:               baseDir,
+		Addr:                  addr,
+		SessionID:             sessionID,
+		Browser:               browser,
+		NoOpenChrome:          noOpenChrome,
+		NoWait:                noWait,
+		NoWakeupWorkaround:    noWakeupWorkaround,
+		TakeoverForeignDaemon: takeoverForeignDaemon,
+		AdhocBrowserProfile:   adhocBrowserProfile,
+		Stdout:                stdout,
+		Stderr:                stderr,
 	}
 	// Isolate ensure path when callers pass HOME via env (CLI doctests).
 	if env != nil {

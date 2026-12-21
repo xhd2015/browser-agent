@@ -68,10 +68,11 @@ type ControlPlane interface {
 
 // EnsureDaemonRequest asks the supervisor to ensure a local daemon.
 type EnsureDaemonRequest struct {
-	BaseDir       string
-	Addr          string
-	ClientVersion string
-	Timeout       time.Duration
+	BaseDir               string
+	Addr                  string
+	ClientVersion         string
+	Timeout               time.Duration
+	TakeoverForeignDaemon bool
 }
 
 // DaemonSupervisor manages the local daemon lifecycle.

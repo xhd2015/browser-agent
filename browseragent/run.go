@@ -95,6 +95,12 @@ func RunDaemon(ctx context.Context, cfg DaemonConfig) (*Result, error) {
 	if err := CheckForeignControlPort(cfg.Addr); err != nil {
 		return nil, err
 	}
+	if foreign, found, inspectErr := foreignDaemonOnAddr(cfg.Addr, "http://"+cfg.Addr); found {
+		if inspectErr != nil {
+			return nil, fmt.Errorf("%s; %v", foreign.Error(), inspectErr)
+		}
+		return nil, foreign
+	}
 
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {

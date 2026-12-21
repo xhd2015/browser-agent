@@ -106,9 +106,10 @@ func (s *Service) SessionNew(ctx context.Context, req SessionNewRequest) (Sessio
 	}
 
 	meta, err := s.deps.Supervisor.Ensure(ctx, EnsureDaemonRequest{
-		BaseDir: req.BaseDir,
-		Addr:    req.Addr,
-		Timeout: 5 * time.Second,
+		BaseDir:               req.BaseDir,
+		Addr:                  req.Addr,
+		Timeout:               5 * time.Second,
+		TakeoverForeignDaemon: req.TakeoverForeignDaemon,
 	})
 	if err != nil {
 		return SessionNewResult{}, err

@@ -27,6 +27,7 @@ type LocalDaemonSupervisor struct {
 	Home                string
 	SpawnFn             func(ctx context.Context, req SpawnRequest) error
 	Process             ProcessOps
+	Exec                ExecRunner
 	HealthTimeoutMillis int64
 }
 
@@ -198,6 +199,21 @@ func (s *LocalDaemonSupervisor) Ensure(ctx context.Context, req core.EnsureDaemo
 					return meta, nil
 				}
 			}
+		}
+	}
+
+	if foreign, found, inspectErr := s.inspectForeignDaemon(ctx, addr, "http://"+addr); found {
+		if inspectErr != nil {
+			return core.DaemonMeta{}, fmt.Errorf("%s; %v", foreign.Error(), inspectErr)
+		}
+		connected := len(foreign.ConnectedSessions) + len(foreign.ConnectedInstances)
+		if req.TakeoverForeignDaemon && connected == 0 {
+			if err := s.takeoverForeignDaemon(ctx, foreign); err != nil {
+				return core.DaemonMeta{}, fmt.Errorf("take over browser-agent daemon at %s: %w", addr, err)
+			}
+		} else {
+			foreign.TakeoverRefused = req.TakeoverForeignDaemon
+			return core.DaemonMeta{}, foreign
 		}
 	}
 

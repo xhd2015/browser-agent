@@ -19,6 +19,51 @@ type DaemonMeta struct {
 	DaemonVersion string    `json:"daemon_version,omitempty"`
 }
 
+// DaemonHealth is the /v1/health payload needed to identify which base dir
+// owns a browser-agent daemon.
+type DaemonHealth struct {
+	OK            bool   `json:"ok"`
+	Product       string `json:"product"`
+	DaemonVersion string `json:"daemon_version"`
+	BaseDir       string `json:"base_dir"`
+}
+
+// ForeignDaemonError reports a healthy browser-agent daemon that owns the
+// requested control port but cannot be reused from this base directory.
+type ForeignDaemonError struct {
+	Addr               string
+	BaseDir            string
+	DaemonVersion      string
+	ConnectedSessions  []string
+	ConnectedInstances []string
+	TakeoverRefused    bool
+}
+
+func (e *ForeignDaemonError) Error() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "browser-agent: error: control port %s is in use by another browser-agent daemon", e.Addr)
+	if e.BaseDir != "" {
+		fmt.Fprintf(&b, " (base_dir=%s)", e.BaseDir)
+	}
+	connected := len(e.ConnectedSessions) + len(e.ConnectedInstances)
+	if connected > 0 {
+		fmt.Fprintf(&b, " with %d extension-connected browser session(s)", connected)
+		if len(e.ConnectedSessions) > 0 {
+			fmt.Fprintf(&b, ": %s", strings.Join(e.ConnectedSessions, ", "))
+		}
+	}
+	b.WriteString("\n")
+	switch {
+	case e.TakeoverRefused && connected > 0:
+		b.WriteString("hint: cannot take over a daemon with connected browser sessions; close those browser windows first")
+	case e.BaseDir != "":
+		fmt.Fprintf(&b, "hint: stop it with `browser-agent serve --stop --base-dir %s`, or retry with --takeover-foreign-daemon when no browser session is connected", e.BaseDir)
+	default:
+		b.WriteString("hint: stop the existing daemon or use a different --server-port")
+	}
+	return b.String()
+}
+
 const generateSessionIDChars = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 // ValidateSessionID returns nil when id matches the allowed session id rules.

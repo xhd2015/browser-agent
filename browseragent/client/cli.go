@@ -74,7 +74,7 @@ func newCLIContext(args []string, env map[string]string, stdout, stderr io.Write
 	}
 	isProxy := modeRes.Mode.Kind == core.ProxyModeProxy
 	if isProxy {
-		for _, name := range []string{"--base-dir", "--host", "--server-port", "--addr"} {
+		for _, name := range []string{"--base-dir", "--host", "--server-port", "--addr", "--takeover-foreign-daemon"} {
 			if flagPresent(args, name) {
 				return nil, fmt.Errorf("Error: %s cannot be used with proxy mode", name)
 			}

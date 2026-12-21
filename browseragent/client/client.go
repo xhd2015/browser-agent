@@ -85,6 +85,7 @@ func (c *Client) sanitizeSessionNew(r core.SessionNewRequest) core.SessionNewReq
 		r.BaseDir = ""
 		r.Addr = ""
 		r.Home = ""
+		r.TakeoverForeignDaemon = false
 	}
 	return r
 }

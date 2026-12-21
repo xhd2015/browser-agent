@@ -47,6 +47,11 @@ type EnsureDaemonConfig struct {
 	// zero-value product config applies both prepare defaults; explicit 0 with a
 	// positive PrepareDelayMS means no slack.
 	PrepareSlackMS int
+
+	// TakeoverForeignDaemon lets EnsureDaemon stop a healthy daemon on Addr
+	// that belongs to another base dir, but only when it has no connected
+	// browser sessions.
+	TakeoverForeignDaemon bool
 }
 
 // SessionNewTestHooks records injectable session-new hooks for CLI doctest.
@@ -93,6 +98,10 @@ type SessionNewConfig struct {
 	// /tmp user-data-dir profile (--load-extension) so cookie import / HAR
 	// do not touch the operator's default Chrome. Chrome-only; fatal with firefox.
 	AdhocBrowserProfile bool
+
+	// TakeoverForeignDaemon lets session new replace a daemon on the control
+	// port that belongs to another base dir when no browser session is connected.
+	TakeoverForeignDaemon bool
 }
 
 // EnsureDaemon returns daemon meta when the control plane at Addr is healthy and
@@ -143,6 +152,22 @@ func EnsureDaemon(cfg EnsureDaemonConfig) (DaemonMeta, error) {
 			return meta, nil
 		default:
 			return meta, nil
+		}
+	}
+
+	baseURL := "http://" + wantAddr
+	if foreign, found, inspectErr := foreignDaemonOnAddr(wantAddr, baseURL); found {
+		if inspectErr != nil {
+			return DaemonMeta{}, fmt.Errorf("%s; %v", foreign.Error(), inspectErr)
+		}
+		connected := len(foreign.ConnectedSessions) + len(foreign.ConnectedInstances)
+		if cfg.TakeoverForeignDaemon && connected == 0 {
+			if err := ShutdownDaemon(baseURL, defaultForeignDaemonShutdownTimeout); err != nil {
+				return DaemonMeta{}, fmt.Errorf("take over browser-agent daemon at %s: %w", wantAddr, err)
+			}
+		} else {
+			foreign.TakeoverRefused = cfg.TakeoverForeignDaemon
+			return DaemonMeta{}, foreign
 		}
 	}
 
@@ -391,10 +416,11 @@ func SessionNew(cfg SessionNewConfig) error {
 	}
 
 	meta, err := EnsureDaemon(EnsureDaemonConfig{
-		BaseDir:     cfg.BaseDir,
-		Addr:        cfg.Addr,
-		WaitTimeout: 5 * time.Second,
-		Stderr:      stderr,
+		BaseDir:               cfg.BaseDir,
+		Addr:                  cfg.Addr,
+		WaitTimeout:           5 * time.Second,
+		Stderr:                stderr,
+		TakeoverForeignDaemon: cfg.TakeoverForeignDaemon,
 	})
 	if err != nil {
 		return err

@@ -19,6 +19,7 @@ type SessionNewRequest struct {
 	NoWait                           bool   `json:"no_wait,omitempty"`
 	NoWakeupWorkaround               bool   `json:"no_wakeup_workaround,omitempty"`
 	AdhocBrowserProfile              bool   `json:"adhoc_browser_profile,omitempty"`
+	TakeoverForeignDaemon            bool   `json:"takeover_foreign_daemon,omitempty"`
 	Home                             string `json:"home,omitempty"`
 	WaitExtensionTimeoutMilliseconds int64  `json:"wait_extension_timeout_ms,omitempty"`
 }

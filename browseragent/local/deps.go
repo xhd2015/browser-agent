@@ -41,6 +41,7 @@ func New(opts Options) *Local {
 		Home:                opts.Home,
 		SpawnFn:             opts.SpawnFn,
 		Process:             opts.ProcessOps,
+		Exec:                opts.ExecRunner,
 		HealthTimeoutMillis: opts.HealthTimeoutMillis,
 	}
 	browser := &LocalBrowserLauncher{

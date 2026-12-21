@@ -133,15 +133,16 @@ func handleSessionNew(c *cliCtx, args []string) error {
 		}
 	}
 	req := core.SessionNewRequest{
-		BaseDir:             baseDir,
-		Addr:                addr,
-		SessionID:           flagString(args, "--session-id"),
-		Browser:             flagString(args, "--browser"),
-		NoOpenChrome:        flagBool(args, "--no-open-chrome"),
-		NoWait:              flagBool(args, "--no-wait"),
-		NoWakeupWorkaround:  flagBool(args, "--no-wakeup-workaround"),
-		AdhocBrowserProfile: flagBool(args, "--adhoc-browser-profile"),
-		Home:                c.runOpts.Home,
+		BaseDir:               baseDir,
+		Addr:                  addr,
+		SessionID:             flagString(args, "--session-id"),
+		Browser:               flagString(args, "--browser"),
+		NoOpenChrome:          flagBool(args, "--no-open-chrome"),
+		NoWait:                flagBool(args, "--no-wait"),
+		NoWakeupWorkaround:    flagBool(args, "--no-wakeup-workaround"),
+		AdhocBrowserProfile:   flagBool(args, "--adhoc-browser-profile"),
+		TakeoverForeignDaemon: flagBool(args, "--takeover-foreign-daemon"),
+		Home:                  c.runOpts.Home,
 	}
 	res, err := c.client.SessionNew(c.ctx, req)
 	if err != nil {

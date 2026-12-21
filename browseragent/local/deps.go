@@ -44,9 +44,12 @@ func New(opts Options) *Local {
 		HealthTimeoutMillis: opts.HealthTimeoutMillis,
 	}
 	browser := &LocalBrowserLauncher{
-		Env:  env,
-		Exec: opts.ExecRunner,
-		Home: opts.Home,
+		Env:             env,
+		Exec:            opts.ExecRunner,
+		Home:            opts.Home,
+		openChromeHook:  opts.OpenChromeFn,
+		openFirefoxHook: opts.OpenFirefoxFn,
+		openWakeupHook:  opts.OpenWakeupFn,
 	}
 	extensions := &LocalExtensionProvider{
 		Env:    env,

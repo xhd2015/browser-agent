@@ -27,6 +27,10 @@ type LocalBrowserLauncher struct {
 	GOOS   string
 	pathOK func(string) bool
 	execFn func(ctx context.Context, name string, args []string) error
+
+	openChromeHook  func(sessionURL, extensionInstallPath string) error
+	openFirefoxHook func(sessionURL string) error
+	openWakeupHook  func(extensionInstallPath string) error
 }
 
 func (l *LocalBrowserLauncher) goos() string {
@@ -169,6 +173,9 @@ func (l *LocalBrowserLauncher) OpenChrome(ctx context.Context, req core.BrowserO
 	if sessionURL == "" {
 		return fmt.Errorf("open chrome: empty session URL")
 	}
+	if l.openChromeHook != nil {
+		return l.openChromeHook(sessionURL, req.ExtensionInstallPath)
+	}
 	if req.AdhocBrowserProfile {
 		dataDir := strings.TrimSpace(req.AdhocDataDir)
 		if dataDir == "" {
@@ -201,6 +208,9 @@ func adhocSessionID(sessionURL string) string {
 }
 
 func (l *LocalBrowserLauncher) OpenFirefox(ctx context.Context, req core.BrowserOpenRequest) error {
+	if l.openFirefoxHook != nil {
+		return l.openFirefoxHook(strings.TrimSpace(req.SessionURL))
+	}
 	args := BuildFirefoxOpenArgs(req.SessionURL)
 	return l.launchWithFallback(ctx, firefoxSpec, "Firefox", "firefox", args)
 }
@@ -229,6 +239,9 @@ func (l *LocalBrowserLauncher) extensionID(installPath string) string {
 }
 
 func (l *LocalBrowserLauncher) OpenWakeupTab(ctx context.Context, req core.BrowserOpenRequest) error {
+	if l.openWakeupHook != nil {
+		return l.openWakeupHook(req.ExtensionInstallPath)
+	}
 	installPath := strings.TrimSpace(req.ExtensionInstallPath)
 	id := l.extensionID(installPath)
 	if id == "" {

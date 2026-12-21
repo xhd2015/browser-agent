@@ -133,6 +133,9 @@ func (f *fakeControl) FetchArtifact(ctx context.Context, artifactURL string) ([]
 	f.artifactURLs = append(f.artifactURLs, artifactURL)
 	return f.artifactData, f.artifactErr
 }
+func (f *fakeControl) DeleteHARCapture(ctx context.Context, baseURL, sessionID, captureID, token string) error {
+	return nil
+}
 
 type fakeBrowser struct {
 	calls   []string

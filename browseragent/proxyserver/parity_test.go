@@ -20,7 +20,7 @@ func (p *parityControl) CreateSession(ctx context.Context, baseURL string, req c
 }
 func (p *parityControl) GetSession(ctx context.Context, baseURL, sessionID string) (core.SessionSnapshot, error) {
 	if p.snapshot.SessionID == "" {
-		p.snapshot = core.SessionSnapshot{SessionID: sessionID, Extension: core.SessionExtension{Connected: true}}
+		p.snapshot = core.SessionSnapshot{SessionID: sessionID, Extension: core.SessionExtension{Connected: true, Features: []string{"har-capture"}}}
 	}
 	return p.snapshot, nil
 }
@@ -31,6 +31,7 @@ func (p *parityControl) DeleteSession(ctx context.Context, baseURL, sessionID st
 	return core.DeleteSessionOutcome{Status: 204}, nil
 }
 func (p *parityControl) SubmitJob(ctx context.Context, baseURL string, req core.JobRequest) (core.JobResult, error) {
+	_ = ctx
 	switch req.Type {
 	case core.JobTypeScreenshot:
 		return core.JobResult{JobID: "j-shot", OK: true, Data: map[string]any{"base64": "QUJD"}}, nil
@@ -42,6 +43,9 @@ func (p *parityControl) SubmitJob(ctx context.Context, baseURL string, req core.
 }
 func (p *parityControl) FetchArtifact(ctx context.Context, artifactURL string) ([]byte, error) {
 	return []byte("har"), nil
+}
+func (p *parityControl) DeleteHARCapture(ctx context.Context, baseURL, sessionID, captureID, token string) error {
+	return nil
 }
 
 type paritySupervisor struct{}

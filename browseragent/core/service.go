@@ -157,7 +157,9 @@ func (s *Service) SessionNew(ctx context.Context, req SessionNewRequest) (Sessio
 		if openErr != nil {
 			level = "warn"
 			fields["error"] = openErr.Error()
-			res.Warnings = append(res.Warnings, fmt.Sprintf("browser-agent: warning: open %s: %v", browser, openErr))
+			msg := fmt.Sprintf("browser-agent: warning: open %s: %v", browser, openErr)
+			res.Warnings = append(res.Warnings, msg)
+			res.StderrLines = append(res.StderrLines, msg)
 		}
 		if s.deps.SessionLogs != nil {
 			msg := browser + "_open"
@@ -168,8 +170,9 @@ func (s *Service) SessionNew(ctx context.Context, req SessionNewRequest) (Sessio
 	res.Output = FormatSessionNewOutput(res)
 
 	if !req.NoOpenChrome && !req.NoWait {
-		attached, waitWarnings, waitErr := s.waitForExtension(ctx, req, res, extPath, browser)
+		attached, waitWarnings, waitStderr, waitErr := s.waitForExtension(ctx, req, res, extPath, browser)
 		res.Warnings = append(res.Warnings, waitWarnings...)
+		res.StderrLines = append(res.StderrLines, waitStderr...)
 		if waitErr != nil {
 			return res, waitErr
 		}
@@ -179,7 +182,7 @@ func (s *Service) SessionNew(ctx context.Context, req SessionNewRequest) (Sessio
 	return res, nil
 }
 
-func (s *Service) waitForExtension(ctx context.Context, req SessionNewRequest, res SessionNewResult, extPath, browser string) (bool, []string, error) {
+func (s *Service) waitForExtension(ctx context.Context, req SessionNewRequest, res SessionNewResult, extPath, browser string) (bool, []string, []string, error) {
 	explicit := time.Duration(req.WaitExtensionTimeoutMilliseconds) * time.Millisecond
 	base, grant, cap := AttachDeadline(explicit)
 	pollInterval := 500 * time.Millisecond
@@ -188,6 +191,16 @@ func (s *Service) waitForExtension(ctx context.Context, req SessionNewRequest, r
 	lastRank := -1
 	wakeupOpened := false
 	var warnings []string
+	var stderrLines []string
+	baseLabel := base.Truncate(time.Second)
+	if baseLabel < time.Second {
+		baseLabel = base
+	}
+	capLabel := cap.Truncate(time.Second)
+	if capLabel < time.Second {
+		capLabel = cap
+	}
+	stderrLines = append(stderrLines, fmt.Sprintf("Waiting for extension (adaptive, base %s, cap %s)…", baseLabel, capLabel))
 
 	if s.deps.SessionLogs != nil {
 		_ = s.deps.SessionLogs.Append(ctx, req.BaseDir, res.SessionID, "info", "wait_start", map[string]any{
@@ -198,11 +211,11 @@ func (s *Service) waitForExtension(ctx context.Context, req SessionNewRequest, r
 
 	for {
 		if err := ContextError(ctx); err != nil {
-			return false, warnings, err
+			return false, warnings, stderrLines, err
 		}
 		snap, err := s.deps.Control.GetSession(ctx, res.BaseURL, res.SessionID)
 		if err != nil {
-			return false, warnings, fmt.Errorf("daemon unreachable during extension wait: %w", err)
+			return false, warnings, stderrLines, fmt.Errorf("daemon unreachable during extension wait: %w", err)
 		}
 		stage := ""
 		attempts := 0
@@ -220,14 +233,16 @@ func (s *Service) waitForExtension(ctx context.Context, req SessionNewRequest, r
 						"stage":      stage,
 					})
 				}
-				return true, warnings, nil
+				stderrLines = append(stderrLines, "Extension connected ✓")
+				return true, warnings, stderrLines, nil
 			}
-			return false, warnings, NewOpError(ErrorKindFailed, "unsupported_extension", "Error: extension does not support browser-agent. Please install the bundled extension.")
+			return false, warnings, stderrLines, NewOpError(ErrorKindFailed, "unsupported_extension", "Error: extension does not support browser-agent. Please install the bundled extension.")
 		}
 
 		elapsedNow := s.deps.Clock.Since(started)
 		if !req.NoWakeupWorkaround && ShouldOpenSWWakeup(elapsedNow, stage, attempts, wakeupOpened) {
 			wakeupOpened = true
+			stderrLines = append(stderrLines, "  … waking extension service worker (background wakeup tab)")
 			werr := s.deps.Browser.OpenWakeupTab(ctx, BrowserOpenRequest{
 				SessionURL:           res.SessionURL,
 				Browser:              browser,
@@ -236,7 +251,9 @@ func (s *Service) waitForExtension(ctx context.Context, req SessionNewRequest, r
 			fields := map[string]any{"stage": stage, "attempts": attempts, "elapsed_ms": elapsedNow.Milliseconds()}
 			if werr != nil {
 				fields["error"] = werr.Error()
-				warnings = append(warnings, fmt.Sprintf("warning: extension wakeup open failed: %v", werr))
+				msg := fmt.Sprintf("warning: extension wakeup open failed: %v", werr)
+				warnings = append(warnings, msg)
+				stderrLines = append(stderrLines, msg)
 			}
 			if s.deps.SessionLogs != nil {
 				level := "info"
@@ -266,18 +283,21 @@ func (s *Service) waitForExtension(ctx context.Context, req SessionNewRequest, r
 			if elapsed < time.Second {
 				elapsed = now.Sub(started)
 			}
+			var timeoutLines []string
 			if stage != "" && stage != AttachStageNoPage {
-				warnings = append(warnings, fmt.Sprintf("warning: extension attach stalled at stage=%s after %s", stage, elapsed))
+				timeoutLines = append(timeoutLines, fmt.Sprintf("warning: extension attach stalled at stage=%s after %s", stage, elapsed))
 				if lastErr != "" {
-					warnings = append(warnings, "  last_error: "+lastErr)
+					timeoutLines = append(timeoutLines, "  last_error: "+lastErr)
 				}
 				if attempts > 0 {
-					warnings = append(warnings, fmt.Sprintf("  register_attempts: %d", attempts))
+					timeoutLines = append(timeoutLines, fmt.Sprintf("  register_attempts: %d", attempts))
 				}
 			}
-			warnings = append(warnings, fmt.Sprintf("warning: extension did not connect within %s", elapsed))
+			timeoutLines = append(timeoutLines, fmt.Sprintf("warning: extension did not connect within %s", elapsed))
 			help := FormatExtensionTimeoutHelp(browser, extPath, res.SessionID, lastErr)
-			warnings = append(warnings, strings.TrimRight(help, "\n"))
+			timeoutLines = append(timeoutLines, strings.TrimRight(help, "\n"))
+			warnings = append(warnings, timeoutLines...)
+			stderrLines = append(stderrLines, timeoutLines...)
 			if s.deps.SessionLogs != nil {
 				fields := map[string]any{
 					"elapsed_ms": elapsed.Milliseconds(),
@@ -289,12 +309,12 @@ func (s *Service) waitForExtension(ctx context.Context, req SessionNewRequest, r
 				}
 				_ = s.deps.SessionLogs.Append(ctx, req.BaseDir, res.SessionID, "warn", "wait_timeout", fields)
 			}
-			return false, warnings, nil
+			return false, warnings, stderrLines, nil
 		}
 
 		select {
 		case <-ctx.Done():
-			return false, warnings, ContextError(ctx)
+			return false, warnings, stderrLines, ContextError(ctx)
 		case <-s.deps.Clock.After(pollInterval):
 		}
 	}
@@ -554,6 +574,34 @@ func (s *Service) CreateTab(ctx context.Context, req CreateTabRequest) (CreateTa
 	return CreateTabResult{Result: res, TabID: tabID}, nil
 }
 
+func (s *Service) requireChromeHARSession(ctx context.Context, base, sessionID string) error {
+	if s.deps.Control == nil {
+		return NewOpError(ErrorKindUnavailable, "missing_dep", "control plane is not configured")
+	}
+	snap, err := s.deps.Control.GetSession(ctx, base, sessionID)
+	if err != nil {
+		return err
+	}
+	if IsFirefoxSnapshot(snap) {
+		return NewOpError(ErrorKindInvalidArgument, "har_chrome_only",
+			fmt.Sprintf("HAR capture is currently supported only for Chrome; session %s uses Firefox", sessionID))
+	}
+	if snap.Extension.Connected {
+		hasHAR := false
+		for _, feature := range snap.Extension.Features {
+			if feature == "har-capture" {
+				hasHAR = true
+				break
+			}
+		}
+		if !hasHAR {
+			return NewOpError(ErrorKindInvalidArgument, "har_feature_missing",
+				"connected Chrome extension does not support HAR capture; reinstall or reload the current Browser Agent extension")
+		}
+	}
+	return nil
+}
+
 // HARStart starts a HAR capture job.
 func (s *Service) HARStart(ctx context.Context, req HARStartRequest) (HARStartResult, error) {
 	if strings.TrimSpace(req.SessionID) == "" {
@@ -561,6 +609,9 @@ func (s *Service) HARStart(ctx context.Context, req HARStartRequest) (HARStartRe
 	}
 	base, err := s.resolveControlBase(ctx, "", req.Addr, req.Host, req.Port)
 	if err != nil {
+		return HARStartResult{}, err
+	}
+	if err := s.requireChromeHARSession(ctx, base, req.SessionID); err != nil {
 		return HARStartResult{}, err
 	}
 	timeout := req.TimeoutMS
@@ -582,6 +633,9 @@ func (s *Service) HAREnd(ctx context.Context, req HAREndRequest) (HAREndResult, 
 	}
 	base, err := s.resolveControlBase(ctx, "", req.Addr, req.Host, req.Port)
 	if err != nil {
+		return HAREndResult{}, err
+	}
+	if err := s.requireChromeHARSession(ctx, base, req.SessionID); err != nil {
 		return HAREndResult{}, err
 	}
 	outputDir := strings.TrimSpace(req.OutputDir)
@@ -637,6 +691,9 @@ func (s *Service) HAREnd(ctx context.Context, req HAREndRequest) (HAREndResult, 
 		}
 		if err := s.deps.HAR.Publish(ctx, outputDir, req.SessionID, isDefault); err != nil {
 			return HAREndResult{}, err
+		}
+		if err := s.deps.Control.DeleteHARCapture(ctx, base, req.SessionID, payload.CaptureID, payload.ArtifactToken); err != nil {
+			return HAREndResult{}, fmt.Errorf("HAR export published but daemon cleanup failed: %w", err)
 		}
 	}
 	job.Data = HARResultData(payload.CaptureID, outputDir, manifest)

@@ -21,6 +21,13 @@ func main() {
 		}
 		return
 	}
+	if len(args) > 0 && args[0] == "proxy-server" {
+		if err := runProxyServer(args); err != nil {
+			fmt.Fprintf(os.Stderr, "%v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := browseragent.HandleCLI(args, nil, os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
@@ -31,4 +38,10 @@ func runServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return browseragent.ServeWithContext(ctx, args, nil, os.Stdout, os.Stderr)
+}
+
+func runProxyServer(args []string) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return browseragent.HandleProxyServerWithContext(ctx, args, nil, os.Stdout, os.Stderr)
 }

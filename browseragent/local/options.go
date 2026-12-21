@@ -53,6 +53,10 @@ type Options struct {
 
 	// SpawnFn, when non-nil, replaces detached daemon spawning (tests).
 	SpawnFn func(ctx context.Context, req SpawnRequest) error
+	// Optional browser launch overrides (root CLI inject hooks / tests).
+	OpenChromeFn  func(sessionURL, extensionInstallPath string) error
+	OpenFirefoxFn func(sessionURL string) error
+	OpenWakeupFn  func(extensionInstallPath string) error
 	// HealthTimeout is the maximum wait for a freshly spawned daemon.
 	HealthTimeoutMillis int64
 }

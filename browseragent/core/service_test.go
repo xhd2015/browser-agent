@@ -266,6 +266,7 @@ func TestJobOperationsUseControlPlane(t *testing.T) {
 
 func TestHARStartAndEndOrchestration(t *testing.T) {
 	svc, _, ctrl, _, _, _, _, har, _ := newTestService()
+	ctrl.snapshots = []SessionSnapshot{{SessionID: "sess-abc123", Browsers: []string{"Chrome"}}}
 	ctrl.jobResult = JobResult{OK: true}
 	if _, err := svc.HARStart(context.Background(), HARStartRequest{SessionID: "sess-abc123"}); err != nil {
 		t.Fatal(err)

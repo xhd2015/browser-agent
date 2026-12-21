@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xhd2015/browser-agent/browseragent/client"
 	"github.com/xhd2015/browser-agent/browseragent/core"
 	inj "github.com/xhd2015/browser-agent/browseragent/inject"
 	lessflags "github.com/xhd2015/less-flags"
@@ -24,6 +25,7 @@ const briefUsage = `Usage: browser-agent <command> [flags]
 
 Commands:
   serve       Blocking multi-session daemon host (default 127.0.0.1:43761)
+  proxy-server serve   Run a proxy server for remote browser-agent clients
   session     Session side-commands: session new|info|delete|eval|run|logs|screenshot|cdp|create-tab|har|list
   extension   Extension log: extension log [--browser chrome|firefox]
   har         Offline HAR inspect (summary|paths|entries|show); live capture is session har
@@ -35,6 +37,8 @@ Commands:
   assets      Ensure/status hydrated session-page + extension assets
 
 Flags:
+  --proxy-server <url>   Forward client operations to a remote proxy server
+  --no-proxy-server      Ignore proxy flag/env/config and force local mode
   --version              Print version and exit
       --version --fetch-latest
                          Fetch and print latest published version from GitHub Releases
@@ -51,6 +55,7 @@ browser-agent is the operator CLI for the browser-agent control plane.
 
 Commands:
   serve [flags]              Blocking multi-session daemon host (default addr 127.0.0.1:43761)
+  proxy-server serve [flags] Run a remote proxy server (default addr 127.0.0.1:43762)
   session <cmd> [flags]      Nested session side-commands
     session new [flags]                Ensure daemon, create session, open Chrome (no agent-run)
     session info [flags]               Print session snapshot (human default; --json for machine output)
@@ -79,6 +84,8 @@ Commands:
   assets ensure|status       Hydrate / report session-page + extension assets
 
 Global flags:
+  --proxy-server <url>       Remote proxy server base URL (proxy mode)
+  --no-proxy-server          Ignore proxy flag/env/config and force local mode
   -h, --help                 Show this help
       --version              Print local version and exit
       --version --fetch-latest
@@ -265,25 +272,99 @@ func HandleCLI(args []string, env map[string]string, stdout, stderr io.Writer) e
 
 	switch cmd {
 	case "serve":
-		return cliServe(rest, env, stdout, stderr)
+		if !hasHelpFlag(rest) {
+			modeRes, err := cliProxyMode(args, env, stderr)
+			if err != nil {
+				return err
+			}
+			if err := rejectProxyModeForLocalCommand(cmd, modeRes); err != nil {
+				return err
+			}
+		}
+		return cliServe(stripProxyFlags(rest), env, stdout, stderr)
 	case "session":
-		return cliSession(rest, env, stdout, stderr)
+		if hasHelpFlag(rest) || (len(rest) > 0 && (rest[0] == "-h" || rest[0] == "--help")) {
+			return cliSession(stripProxyFlags(rest), env, stdout, stderr)
+		}
+		modeRes, err := resolveCLIMode(args, env)
+		if err != nil {
+			return err
+		}
+		runOpts := cliClientRunOptions()
+		runOpts.Mode = &modeRes
+		return client.HandleCLIWithContext(context.Background(), args, env, stdout, stderr, runOpts)
 	case "extension":
-		return cliExtension(rest, env, stdout, stderr)
+		if hasHelpFlag(rest) || (len(rest) > 0 && (rest[0] == "-h" || rest[0] == "--help")) {
+			return cliExtension(stripProxyFlags(rest), env, stdout, stderr)
+		}
+		modeRes, err := resolveCLIMode(args, env)
+		if err != nil {
+			return err
+		}
+		runOpts := cliClientRunOptions()
+		runOpts.Mode = &modeRes
+		return client.HandleCLIWithContext(context.Background(), args, env, stdout, stderr, runOpts)
+	case "proxy-server":
+		return client.HandleCLIWithContext(context.Background(), args, env, stdout, stderr, cliClientRunOptions())
 	case "har":
-		return cliHAR(rest, env, stdout, stderr)
+		if !hasHelpFlag(rest) {
+			modeRes, err := cliProxyMode(args, env, stderr)
+			if err != nil {
+				return err
+			}
+			if err := rejectProxyModeForLocalCommand(cmd, modeRes); err != nil {
+				return err
+			}
+		}
+		return cliHAR(stripProxyFlags(rest), env, stdout, stderr)
 	case "install-chrome-extension":
-		return cliInstallExt(rest, env, stdout, stderr)
+		if !hasHelpFlag(rest) {
+			modeRes, err := cliProxyMode(args, env, stderr)
+			if err != nil {
+				return err
+			}
+			if err := rejectProxyModeForLocalCommand(cmd, modeRes); err != nil {
+				return err
+			}
+		}
+		return cliInstallExt(stripProxyFlags(rest), env, stdout, stderr)
 	case "install-firefox-extension":
-		return cliInstallFirefoxExt(rest, env, stdout, stderr)
+		if !hasHelpFlag(rest) {
+			modeRes, err := cliProxyMode(args, env, stderr)
+			if err != nil {
+				return err
+			}
+			if err := rejectProxyModeForLocalCommand(cmd, modeRes); err != nil {
+				return err
+			}
+		}
+		return cliInstallFirefoxExt(stripProxyFlags(rest), env, stdout, stderr)
 	case "open-managed-chrome":
-		return cliOpenManagedChrome(rest, env, stdout, stderr)
+		if !hasHelpFlag(rest) {
+			modeRes, err := cliProxyMode(args, env, stderr)
+			if err != nil {
+				return err
+			}
+			if err := rejectProxyModeForLocalCommand(cmd, modeRes); err != nil {
+				return err
+			}
+		}
+		return cliOpenManagedChrome(stripProxyFlags(rest), env, stdout, stderr)
 	case "skill":
 		return cliSkill(rest, env, stdout, stderr)
 	case "how-to":
 		return cliHowTo(rest, env, stdout, stderr)
 	case "assets":
-		return cliAssets(rest, env, stdout, stderr)
+		if !hasHelpFlag(rest) {
+			modeRes, err := cliProxyMode(args, env, stderr)
+			if err != nil {
+				return err
+			}
+			if err := rejectProxyModeForLocalCommand(cmd, modeRes); err != nil {
+				return err
+			}
+		}
+		return cliAssets(stripProxyFlags(rest), env, stdout, stderr)
 	case "-h", "--help":
 		_, _ = io.WriteString(stdout, fullHelp)
 		return nil

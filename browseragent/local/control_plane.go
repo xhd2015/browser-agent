@@ -301,6 +301,22 @@ func (c *HTTPControlPlane) submitJobRaw(ctx context.Context, baseURL string, req
 	return result, nil
 }
 
+func (c *HTTPControlPlane) DeleteHARCapture(ctx context.Context, baseURL, sessionID, captureID, token string) error {
+	values := url.Values{}
+	values.Set("session", sessionID)
+	values.Set("capture", captureID)
+	values.Set("token", token)
+	u := trimBase(baseURL) + "/v1/har/capture?" + values.Encode()
+	status, body, err := c.doJSON(ctx, http.MethodDelete, u, nil)
+	if err != nil {
+		return fmt.Errorf("HAR capture cleanup: %w", err)
+	}
+	if status != http.StatusOK {
+		return apiError(status, body)
+	}
+	return nil
+}
+
 func (c *HTTPControlPlane) FetchArtifact(ctx context.Context, artifactURL string) ([]byte, error) {
 	artCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()

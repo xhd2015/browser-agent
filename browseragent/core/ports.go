@@ -63,6 +63,7 @@ type ControlPlane interface {
 	DeleteSession(ctx context.Context, baseURL, sessionID string) (DeleteSessionOutcome, error)
 	SubmitJob(ctx context.Context, baseURL string, req JobRequest) (JobResult, error)
 	FetchArtifact(ctx context.Context, artifactURL string) ([]byte, error)
+	DeleteHARCapture(ctx context.Context, baseURL, sessionID, captureID, token string) error
 }
 
 // EnsureDaemonRequest asks the supervisor to ensure a local daemon.

@@ -51,6 +51,9 @@ func (c *supervisorControl) SubmitJob(ctx context.Context, baseURL string, req c
 func (c *supervisorControl) FetchArtifact(ctx context.Context, artifactURL string) ([]byte, error) {
 	return nil, nil
 }
+func (c *supervisorControl) DeleteHARCapture(ctx context.Context, baseURL, sessionID, captureID, token string) error {
+	return nil
+}
 
 func TestLocalDaemonSupervisorReuse(t *testing.T) {
 	cfg := &memConfig{ok: true, meta: core.DaemonMeta{PID: 42, Addr: "127.0.0.1:43761", BaseDir: "/b"}}

@@ -33,6 +33,7 @@ type SessionNewResult struct {
 	Output               string   `json:"output,omitempty"`
 	Attached             bool     `json:"attached,omitempty"`
 	Warnings             []string `json:"warnings,omitempty"`
+	StderrLines          []string `json:"stderr_lines,omitempty"`
 }
 
 type SessionInfoRequest struct {

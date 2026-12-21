@@ -41,17 +41,17 @@ type CreateSessionRequest struct {
 
 // CreateSessionResult is the control-plane create-session result.
 type CreateSessionResult struct {
-	SessionID  string
-	SessionURL string
-	SessionDir string
-	MetaPath   string
-	SystemPath string
+	SessionID  string `json:"session_id"`
+	SessionURL string `json:"session_url,omitempty"`
+	SessionDir string `json:"session_dir,omitempty"`
+	MetaPath   string `json:"meta_path,omitempty"`
+	SystemPath string `json:"system_path,omitempty"`
 }
 
 // DeleteSessionOutcome captures the delete HTTP outcome categories.
 type DeleteSessionOutcome struct {
-	Status int
-	Body   string
+	Status int    `json:"status"`
+	Body   string `json:"body,omitempty"`
 }
 
 // ControlPlane is the daemon-facing HTTP capability.

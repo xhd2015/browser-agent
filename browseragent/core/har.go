@@ -45,6 +45,12 @@ type HAREndPayload struct {
 	Artifacts     []HARArtifactDescriptor `json:"artifacts"`
 }
 
+// HARArtifactFile carries one exported HAR artifact across the proxy wire.
+type HARArtifactFile struct {
+	Name string `json:"name"`
+	Data []byte `json:"data"`
+}
+
 // HARManifest is the exported manifest.json shape.
 type HARManifest struct {
 	SchemaVersion int            `json:"schema_version"`

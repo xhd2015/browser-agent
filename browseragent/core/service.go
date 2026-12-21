@@ -614,6 +614,7 @@ func (s *Service) HAREnd(ctx context.Context, req HAREndRequest) (HAREndResult, 
 	if err != nil {
 		return HAREndResult{}, err
 	}
+	var files []HARArtifactFile
 	if s.deps.HAR != nil {
 		artifacts := make(map[int]HARArtifactDescriptor, len(payload.Artifacts))
 		for _, a := range payload.Artifacts {
@@ -629,6 +630,7 @@ func (s *Service) HAREnd(ctx context.Context, req HAREndRequest) (HAREndResult, 
 			if err := s.deps.HAR.WriteArtifact(ctx, outputDir, tab.TabID, tab.File, data); err != nil {
 				return HAREndResult{}, err
 			}
+			files = append(files, HARArtifactFile{Name: tab.File, Data: append([]byte(nil), data...)})
 		}
 		if err := s.deps.HAR.WriteManifest(ctx, outputDir, manifest); err != nil {
 			return HAREndResult{}, err
@@ -643,5 +645,6 @@ func (s *Service) HAREnd(ctx context.Context, req HAREndRequest) (HAREndResult, 
 		OutputDir:    outputDir,
 		Manifest:     manifest,
 		ManifestPath: outputDir + "/manifest.json",
+		Artifacts:    files,
 	}, nil
 }

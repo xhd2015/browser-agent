@@ -11,196 +11,197 @@ import (
 
 // SessionNewRequest is the transport-neutral session new input.
 type SessionNewRequest struct {
-	BaseDir                          string
-	Addr                             string
-	SessionID                        string
-	Browser                          string
-	NoOpenChrome                     bool
-	NoWait                           bool
-	NoWakeupWorkaround               bool
-	AdhocBrowserProfile              bool
-	Home                             string
-	WaitExtensionTimeoutMilliseconds int64
+	BaseDir                          string `json:"base_dir,omitempty"`
+	Addr                             string `json:"addr,omitempty"`
+	SessionID                        string `json:"session_id,omitempty"`
+	Browser                          string `json:"browser,omitempty"`
+	NoOpenChrome                     bool   `json:"no_open_chrome,omitempty"`
+	NoWait                           bool   `json:"no_wait,omitempty"`
+	NoWakeupWorkaround               bool   `json:"no_wakeup_workaround,omitempty"`
+	AdhocBrowserProfile              bool   `json:"adhoc_browser_profile,omitempty"`
+	Home                             string `json:"home,omitempty"`
+	WaitExtensionTimeoutMilliseconds int64  `json:"wait_extension_timeout_ms,omitempty"`
 }
 
 type SessionNewResult struct {
-	SessionID            string
-	SessionURL           string
-	BaseURL              string
-	Browser              string
-	ExtensionInstallPath string
-	AdhocDataDir         string
-	Output               string
-	Attached             bool
-	Warnings             []string
+	SessionID            string   `json:"session_id"`
+	SessionURL           string   `json:"session_url,omitempty"`
+	BaseURL              string   `json:"base_url,omitempty"`
+	Browser              string   `json:"browser,omitempty"`
+	ExtensionInstallPath string   `json:"extension_install_path,omitempty"`
+	AdhocDataDir         string   `json:"adhoc_data_dir,omitempty"`
+	Output               string   `json:"output,omitempty"`
+	Attached             bool     `json:"attached,omitempty"`
+	Warnings             []string `json:"warnings,omitempty"`
 }
 
 type SessionInfoRequest struct {
-	BaseDir              string
-	Addr                 string
-	Host                 string
-	Port                 int
-	SessionID            string
-	JSON                 bool
-	FetchBrowser         bool
-	BrowserTimeoutMillis int64
+	BaseDir              string `json:"base_dir,omitempty"`
+	Addr                 string `json:"addr,omitempty"`
+	Host                 string `json:"host,omitempty"`
+	Port                 int    `json:"port,omitempty"`
+	SessionID            string `json:"session_id"`
+	JSON                 bool   `json:"json,omitempty"`
+	FetchBrowser         bool   `json:"fetch_browser,omitempty"`
+	BrowserTimeoutMillis int64  `json:"browser_timeout_ms,omitempty"`
 }
 
 type SessionInfoResult struct {
-	Snapshot SessionSnapshot
-	Browser  map[string]any
+	Snapshot SessionSnapshot `json:"snapshot"`
+	Browser  map[string]any  `json:"browser,omitempty"`
 }
 
 type SessionListRequest struct {
-	BaseDir string
-	Addr    string
-	Host    string
-	Port    int
+	BaseDir string `json:"base_dir,omitempty"`
+	Addr    string `json:"addr,omitempty"`
+	Host    string `json:"host,omitempty"`
+	Port    int    `json:"port,omitempty"`
 }
 
 type SessionListResult struct {
-	Sessions []SessionSnapshot
+	Sessions []SessionSnapshot `json:"sessions"`
 }
 
 type SessionDeleteRequest struct {
-	BaseDir   string
-	Addr      string
-	Host      string
-	Port      int
-	SessionID string
+	BaseDir   string `json:"base_dir,omitempty"`
+	Addr      string `json:"addr,omitempty"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	SessionID string `json:"session_id"`
 }
 
 type SessionDeleteResult struct {
-	SessionID string
-	Deleted   bool
+	SessionID string `json:"session_id"`
+	Deleted   bool   `json:"deleted"`
 }
 
 type SessionLogRequest struct {
-	BaseDir   string
-	SessionID string
-	Tail      int
+	BaseDir   string `json:"base_dir,omitempty"`
+	SessionID string `json:"session_id"`
+	Tail      int    `json:"tail,omitempty"`
 }
 
 type SessionLogResult struct {
-	Path  string
-	Lines []string
+	Path  string   `json:"path,omitempty"`
+	Lines []string `json:"lines,omitempty"`
 }
 
 type ExtensionLogRequest struct {
-	BaseDir string
-	Browser string
-	Tail    int
+	BaseDir string `json:"base_dir,omitempty"`
+	Browser string `json:"browser,omitempty"`
+	Tail    int    `json:"tail,omitempty"`
 }
 
 type ExtensionLogResult struct {
-	Path  string
-	Lines []string
+	Path  string   `json:"path,omitempty"`
+	Lines []string `json:"lines,omitempty"`
 }
 
 // Job shorthand requests share JobRequest; typed aliases clarify call sites.
 type EvalRequest struct {
-	SessionID  string
-	Addr       string
-	Host       string
-	Port       int
-	Expression string
-	TabID      int64
-	TabIndex   int
-	TimeoutMS  int64
+	SessionID  string `json:"session_id"`
+	Addr       string `json:"addr,omitempty"`
+	Host       string `json:"host,omitempty"`
+	Port       int    `json:"port,omitempty"`
+	Expression string `json:"expression"`
+	TabID      int64  `json:"tab_id,omitempty"`
+	TabIndex   int    `json:"tab_index,omitempty"`
+	TimeoutMS  int64  `json:"timeout_ms,omitempty"`
 }
 
 type RunRequest struct {
-	SessionID string
-	Addr      string
-	Host      string
-	Port      int
-	Script    string
-	Path      string
-	TabID     int64
-	TabIndex  int
-	TimeoutMS int64
+	SessionID string `json:"session_id"`
+	Addr      string `json:"addr,omitempty"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	Script    string `json:"script"`
+	Path      string `json:"path,omitempty"`
+	TabID     int64  `json:"tab_id,omitempty"`
+	TabIndex  int    `json:"tab_index,omitempty"`
+	TimeoutMS int64  `json:"timeout_ms,omitempty"`
 }
 
 type LogsRequest struct {
-	SessionID string
-	Addr      string
-	Host      string
-	Port      int
-	TabID     int64
-	TabIndex  int
-	Limit     int
-	Level     string
-	TimeoutMS int64
+	SessionID string `json:"session_id"`
+	Addr      string `json:"addr,omitempty"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	TabID     int64  `json:"tab_id,omitempty"`
+	TabIndex  int    `json:"tab_index,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Level     string `json:"level,omitempty"`
+	TimeoutMS int64  `json:"timeout_ms,omitempty"`
 }
 
 type ScreenshotRequest struct {
-	SessionID string
-	Addr      string
-	Host      string
-	Port      int
-	TabID     int64
-	TabIndex  int
-	TimeoutMS int64
+	SessionID string `json:"session_id"`
+	Addr      string `json:"addr,omitempty"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	TabID     int64  `json:"tab_id,omitempty"`
+	TabIndex  int    `json:"tab_index,omitempty"`
+	TimeoutMS int64  `json:"timeout_ms,omitempty"`
 }
 
 type ScreenshotResult struct {
-	Result JobResult
-	Base64 string
-	Data   []byte
+	Result JobResult `json:"result"`
+	Base64 string    `json:"base64,omitempty"`
+	Data   []byte    `json:"data,omitempty"`
 }
 
 type CDPRequest struct {
-	SessionID string
-	Addr      string
-	Host      string
-	Port      int
-	Method    string
-	Params    map[string]any
-	TabID     int64
-	TabIndex  int
-	TimeoutMS int64
+	SessionID string         `json:"session_id"`
+	Addr      string         `json:"addr,omitempty"`
+	Host      string         `json:"host,omitempty"`
+	Port      int            `json:"port,omitempty"`
+	Method    string         `json:"method"`
+	Params    map[string]any `json:"params,omitempty"`
+	TabID     int64          `json:"tab_id,omitempty"`
+	TabIndex  int            `json:"tab_index,omitempty"`
+	TimeoutMS int64          `json:"timeout_ms,omitempty"`
 }
 
 type CreateTabRequest struct {
-	SessionID string
-	Addr      string
-	Host      string
-	Port      int
-	URL       string
-	TimeoutMS int64
+	SessionID string `json:"session_id"`
+	Addr      string `json:"addr,omitempty"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	URL       string `json:"url,omitempty"`
+	TimeoutMS int64  `json:"timeout_ms,omitempty"`
 }
 
 type CreateTabResult struct {
-	Result JobResult
-	TabID  int64
+	Result JobResult `json:"result"`
+	TabID  int64     `json:"tab_id,omitempty"`
 }
 
 type HARStartRequest struct {
-	SessionID string
-	Addr      string
-	Host      string
-	Port      int
-	TimeoutMS int64
+	SessionID string `json:"session_id"`
+	Addr      string `json:"addr,omitempty"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	TimeoutMS int64  `json:"timeout_ms,omitempty"`
 }
 
 type HARStartResult struct {
-	Result JobResult
+	Result JobResult `json:"result"`
 }
 
 type HAREndRequest struct {
-	SessionID string
-	Addr      string
-	Host      string
-	Port      int
-	OutputDir string
-	TimeoutMS int64
+	SessionID string `json:"session_id"`
+	Addr      string `json:"addr,omitempty"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	OutputDir string `json:"output_dir,omitempty"`
+	TimeoutMS int64  `json:"timeout_ms,omitempty"`
 }
 
 type HAREndResult struct {
-	Result       JobResult
-	OutputDir    string
-	Manifest     HARManifest
-	ManifestPath string
+	Result       JobResult         `json:"result"`
+	OutputDir    string            `json:"output_dir,omitempty"`
+	Manifest     HARManifest       `json:"manifest"`
+	ManifestPath string            `json:"manifest_path,omitempty"`
+	Artifacts    []HARArtifactFile `json:"artifacts,omitempty"`
 }
 
 // BuildJobRequest maps a typed request into a JobRequest.

@@ -7,32 +7,15 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/xhd2015/browser-agent/browseragent/core"
 )
 
 // Job is a unit of work for the extension agent.
-type Job struct {
-	ID        string `json:"id"`
-	SessionID string `json:"session_id,omitempty"`
-	Type      string `json:"type"`
-	// WindowID addresses a whole Chrome window (direct mode). Zero means the
-	// extension resolves the target itself (session window or active tab).
-	WindowID  int64          `json:"window_id,omitempty"`
-	TabID     int64          `json:"tab_id,omitempty"`
-	Params    map[string]any `json:"params,omitempty"`
-	TimeoutMS int64          `json:"timeout_ms,omitempty"`
-	Status    string         `json:"status"`
-	Result    *JobResult     `json:"result,omitempty"`
-	CreatedAt time.Time      `json:"created_at,omitempty"`
-}
+type Job = core.Job
 
 // JobResult is the outcome of a job.
-type JobResult struct {
-	JobID      string         `json:"job_id"`
-	OK         bool           `json:"ok"`
-	Error      string         `json:"error,omitempty"`
-	Data       map[string]any `json:"data,omitempty"`
-	DurationMS int64          `json:"duration_ms,omitempty"`
-}
+type JobResult = core.JobResult
 
 // JobQueue is an in-memory FIFO job queue with wait/complete.
 type JobQueue struct {
@@ -328,28 +311,11 @@ func (q *JobQueue) removeFromOrderLocked(id string) {
 }
 
 func isTerminal(st string) bool {
-	switch st {
-	case JobStatusDone, JobStatusFailed, JobStatusExpired:
-		return true
-	default:
-		return false
-	}
+	return core.IsTerminalJobStatus(st)
 }
 
 func resultOf(j *Job) JobResult {
-	if j.Result != nil {
-		return *j.Result
-	}
-	switch j.Status {
-	case JobStatusExpired:
-		return JobResult{JobID: j.ID, OK: false, Error: "timeout"}
-	case JobStatusFailed:
-		return JobResult{JobID: j.ID, OK: false, Error: "failed"}
-	case JobStatusDone:
-		return JobResult{JobID: j.ID, OK: true}
-	default:
-		return JobResult{JobID: j.ID, OK: false}
-	}
+	return core.ResultOf(j)
 }
 
 func newID(prefix string) string {

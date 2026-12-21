@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/xhd2015/browser-agent/browseragent/core"
 	"html"
 	"io"
 	"io/fs"
@@ -804,16 +805,7 @@ func isSessionSPAHTML(htmlBody string) bool {
 // sessionSnapIsFirefox reports whether the session install path should use
 // Firefox temporary-add-on UX (browsers list or browser-agent-firefox path).
 func sessionSnapIsFirefox(snap sessionSnapshot) bool {
-	for _, b := range snap.Browsers {
-		if strings.EqualFold(strings.TrimSpace(b), "firefox") {
-			return true
-		}
-	}
-	path := snap.ExtensionInstallPath
-	if path == "" {
-		path = snap.BundledExtension.Path
-	}
-	return strings.Contains(path, "browser-agent-firefox")
+	return core.IsFirefoxSnapshot(snap)
 }
 
 // sessionInstallPanelHTML returns the expanded install <details> for Chrome or

@@ -3,54 +3,28 @@ package browseragent
 import (
 	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strings"
-	"time"
+
+	"github.com/xhd2015/browser-agent/browseragent/core"
 )
 
 // DaemonMeta is written to {BaseDir}/server.json for daemon discovery.
-type DaemonMeta struct {
-	PID           int       `json:"pid"`
-	Addr          string    `json:"addr"`
-	BaseURL       string    `json:"base_url"`
-	BaseDir       string    `json:"base_dir"`
-	StartedAt     time.Time `json:"started_at"`
-	DaemonVersion string    `json:"daemon_version,omitempty"`
-}
-
-var sessionIDPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
-
-const generateSessionIDChars = "abcdefghijklmnopqrstuvwxyz0123456789"
+type DaemonMeta = core.DaemonMeta
 
 // ValidateSessionID returns nil when id matches the allowed session id rules.
 func ValidateSessionID(id string) error {
-	if id == "" {
-		return errors.New("session id is empty")
-	}
-	if strings.Contains(id, "..") {
-		return fmt.Errorf("session id %q contains invalid sequence \"..\"", id)
-	}
-	if !sessionIDPattern.MatchString(id) {
-		return fmt.Errorf("session id %q is invalid", id)
-	}
-	return nil
+	return core.ValidateSessionID(id)
 }
 
 // GenerateSessionID returns sess- followed by 6 random lowercase alphanumeric characters.
 func GenerateSessionID() string {
-	suffix := make([]byte, 6)
-	randBytes := make([]byte, 6)
-	if _, err := rand.Read(randBytes); err != nil {
+	var randBytes [6]byte
+	if _, err := rand.Read(randBytes[:]); err != nil {
 		panic(fmt.Errorf("generate session id: %w", err))
 	}
-	for i := range suffix {
-		suffix[i] = generateSessionIDChars[int(randBytes[i])%len(generateSessionIDChars)]
-	}
-	return "sess-" + string(suffix)
+	return core.SessionIDFromBytes(randBytes[:])
 }
 
 // WriteDaemonMeta atomically writes meta as JSON with a trailing newline.
@@ -112,7 +86,7 @@ func RemoveDaemonMeta(path string) error {
 
 // SessionDirPath returns the on-disk path for a session directory.
 func SessionDirPath(baseDir, sessionID string) string {
-	return filepath.Join(baseDir, "sessions", sessionID)
+	return core.SessionDirPath(baseDir, sessionID)
 }
 
 // SessionDirExists reports whether the session directory exists.

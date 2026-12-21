@@ -4,10 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"sort"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/xhd2015/browser-agent/browseragent/core"
 	lessflags "github.com/xhd2015/less-flags"
 )
 
@@ -42,96 +43,12 @@ func FormatSessionList(w io.Writer, sessions []sessionSnapshot, opts FormatSessi
 	if w == nil {
 		w = io.Discard
 	}
-	if sessions == nil {
-		sessions = []sessionSnapshot{}
-	}
-
-	sorted := make([]sessionSnapshot, len(sessions))
-	copy(sorted, sessions)
-	sort.Slice(sorted, func(i, j int) bool {
-		return sorted[i].SessionID < sorted[j].SessionID
+	out := core.FormatSessionList(sessions, core.FormatSessionListOptions{
+		Color: core.Color{Enabled: opts.Color.enabled},
+		Now:   time.Now(),
 	})
-
-	colID := "Session ID"
-	colCreated := "Created"
-	colPages := "Pages"
-	colBrowser := "Browser"
-	colStatus := "Status"
-
-	idW, createdW, pagesW, browserW, statusW := len(colID), len(colCreated), len(colPages), len(colBrowser), len(colStatus)
-	for _, snap := range sorted {
-		if n := len(snap.SessionID); n > idW {
-			idW = n
-		}
-		created := formatSessionAge(snap.CreatedAt)
-		if created == "" {
-			created = "—"
-		}
-		if n := len(created); n > createdW {
-			createdW = n
-		}
-		pages := formatPageCountDisplay(snap.SessionPageCount)
-		if n := len(pages); n > pagesW {
-			pagesW = n
-		}
-		browser := formatBrowserListDisplay(snap.Browsers)
-		if n := len(browser); n > browserW {
-			browserW = n
-		}
-		label := snap.StatusLabel
-		if label == "" {
-			label = snap.Status
-		}
-		if n := len(label); n > statusW {
-			statusW = n
-		}
-	}
-	idW += 2
-	createdW += 2
-	pagesW += 2
-	browserW += 2
-	statusW += 2
-
-	if _, err := fmt.Fprintf(w, "%-*s %-*s %-*s %-*s %-*s\n",
-		idW, colID, createdW, colCreated, pagesW, colPages, browserW, colBrowser, statusW, colStatus); err != nil {
-		return err
-	}
-
-	colors := opts.Color
-	for _, snap := range sorted {
-		created := formatSessionAge(snap.CreatedAt)
-		if created == "" {
-			created = "—"
-		}
-		pages := formatPageCountDisplay(snap.SessionPageCount)
-		browser := formatBrowserListDisplay(snap.Browsers)
-		label := snap.StatusLabel
-		if label == "" {
-			label = snap.Status
-		}
-		statusOut := statusColor(colors, snap.Status, label)
-
-		if _, err := fmt.Fprintf(w, "%-*s %-*s %-*s %-*s %-*s\n",
-			idW, snap.SessionID, createdW, created, pagesW, pages, browserW, browser, statusW, statusOut); err != nil {
-			return err
-		}
-	}
-	if _, err := fmt.Fprintln(w); err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintf(w, "%d sessions\n", len(sorted)); err != nil {
-		return err
-	}
-
-	for _, snap := range sorted {
-		if snap.SessionPageCount != nil && *snap.SessionPageCount == 0 {
-			if _, err := fmt.Fprintf(w, "Hint: %s has 0 session pages — run 'browser-agent session delete --session-id %s' to clean up.\n",
-				snap.SessionID, snap.SessionID); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	_, err := io.WriteString(w, out)
+	return err
 }
 
 type sessionListOptions struct {

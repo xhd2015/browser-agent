@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xhd2015/browser-agent/browseragent/core"
 	inj "github.com/xhd2015/browser-agent/browseragent/inject"
 	lessflags "github.com/xhd2015/less-flags"
 )
@@ -1514,37 +1515,12 @@ func sessionNewAddrFromFlags(args []string) string {
 }
 
 func normalizeAddr(addr string) string {
-	addr = strings.TrimSpace(addr)
-	if addr == "" {
-		return "http://127.0.0.1:43761"
-	}
-	if strings.HasPrefix(addr, "http://") || strings.HasPrefix(addr, "https://") {
-		return addr
-	}
-	// host:port form
-	return "http://" + addr
+	return core.NormalizeAddr(addr)
 }
 
 // jobTimeoutMS returns --timeout when set, otherwise defaultMS.
-// Accepts integer milliseconds ("60000") or Go-style durations ("60s", "1m", "500ms").
 func jobTimeoutMS(args []string, defaultMS int64) int64 {
-	raw := strings.TrimSpace(flagString(args, "--timeout"))
-	if raw == "" {
-		return defaultMS
-	}
-	// Pure integer → milliseconds.
-	if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
-		if n <= 0 {
-			return defaultMS
-		}
-		return n
-	}
-	// Duration string (must include unit for time.ParseDuration).
-	d, err := time.ParseDuration(raw)
-	if err != nil || d <= 0 {
-		return defaultMS
-	}
-	return d.Milliseconds()
+	return core.ParseTimeoutMS(flagString(args, "--timeout"), defaultMS)
 }
 
 func flagString(args []string, name string) string {

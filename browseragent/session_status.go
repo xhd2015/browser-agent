@@ -1,25 +1,11 @@
 package browseragent
 
+import "github.com/xhd2015/browser-agent/browseragent/core"
+
 // ComputeSessionStatus derives status and a human label from page count and extension state.
 // pageCount nil means unknown telemetry (display —).
 func ComputeSessionStatus(pageCount *int, connected, supportsBA bool) (status, label string) {
-	if pageCount == nil {
-		return "unknown", "Unknown"
-	}
-	count := *pageCount
-	if count == 0 {
-		return "no_session_page", "No session page"
-	}
-	if count > 1 {
-		return "multiple_pages", "Multiple pages"
-	}
-	if !connected {
-		return "page_no_extension", "Page open, no extension"
-	}
-	if supportsBA {
-		return "ready", "Ready"
-	}
-	return "unsupported_extension", "Unsupported extension"
+	return core.ComputeSessionStatus(pageCount, connected, supportsBA)
 }
 
 func statusColor(colors serveColor, status string, label string) string {

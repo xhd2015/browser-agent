@@ -4,6 +4,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/xhd2015/browser-agent/browseragent/core"
 )
 
 var wsDisconnectGracePeriod = 2 * time.Second
@@ -67,11 +69,7 @@ type session struct {
 	harCapture *harCapture
 }
 
-type sessionPageTab struct {
-	TabID int    `json:"tab_id,omitempty"`
-	URL   string `json:"url,omitempty"`
-	Title string `json:"title,omitempty"`
-}
+type sessionPageTab = core.SessionPageTab
 
 func newSession(id, baseDir string) *session {
 	return &session{
@@ -419,112 +417,27 @@ func (s *session) snapshot() sessionSnapshot {
 	}
 }
 
-type sessionSnapshot struct {
-	SessionID            string `json:"session_id"`
-	Phase                string `json:"phase"`
-	Hint                 string `json:"hint,omitempty"`
-	ExtensionInstallPath string `json:"extension_install_path,omitempty"`
-	// FirefoxXPIPath is the absolute filesystem path to the signed .xpi when available.
-	FirefoxXPIPath string `json:"firefox_xpi_path,omitempty"`
-	// FirefoxXPIURL is file:///… for the same path (copy/paste; click from http may be blocked).
-	FirefoxXPIURL string `json:"firefox_xpi_url,omitempty"`
-	// FirefoxXPIHTTPURL is the control-plane download (reliable click-to-install from session page).
-	FirefoxXPIHTTPURL string           `json:"firefox_xpi_http_url,omitempty"`
-	BundledExtension  bundledExtension `json:"bundled_extension"`
-	Extension         sessionExtension `json:"extension"`
-	ExtensionMatch    string           `json:"extension_match"`
-	CreatedAt         time.Time        `json:"created_at"`
-	SessionPageCount  *int             `json:"session_page_count,omitempty"`
-	Browsers          []string         `json:"browsers,omitempty"`
-	Status            string           `json:"status"`
-	StatusLabel       string           `json:"status_label"`
-	InflightJobs      int              `json:"inflight_jobs,omitempty"`
-	SessionURL        string           `json:"session_url,omitempty"`
-	SessionPages      []sessionPageTab `json:"session_pages,omitempty"`
-	LastSeenAt        time.Time        `json:"last_seen_at,omitempty"`
-	// Attach is ephemeral cold-start progress (omit when never reported).
-	Attach *sessionAttach `json:"attach,omitempty"`
-}
+type sessionSnapshot = core.SessionSnapshot
 
-type bundledExtension struct {
-	Version string `json:"version"`
-	MD5     string `json:"md5"`
-	Path    string `json:"path"`
-}
+type bundledExtension = core.BundledExtension
 
-type sessionExtension struct {
-	Connected            bool     `json:"connected"`
-	Version              string   `json:"version"`
-	Features             []string `json:"features"`
-	BundleMD5            string   `json:"bundle_md5"`
-	SupportsBrowserAgent bool     `json:"supports_browser_agent"`
-}
+type sessionExtension = core.SessionExtension
 
-// buildDisconnectedHint guides operators to keep the session page open at /go?session=.
+// buildDisconnectedHint guides operators to keep the session page open.
 func buildDisconnectedHint(sessionID, baseURL string) string {
-	goPath := "/go?session=" + sessionID
-	return "Keep " + goPath + " open in this browser window. Do not close this tab or navigate to a different session in the same window. Open the session page at " + strings.TrimSuffix(baseURL, "/") + goPath + " and load the unpacked browser-agent extension."
+	return core.BuildDisconnectedHint(sessionID, baseURL)
 }
 
+// buildHint returns the operator hint for extension state.
 func buildHint(connected, supports bool) string {
-	if !connected {
-		return "Waiting for browser-agent extension. Load unpacked extension and open this session page (control port " + DefaultControlPortString() + ")."
-	}
-	if !supports {
-		return "Extension connected but does not support browser-agent (need feature browser-agent and version ≥ " + MinBrowserAgentVersion + ")."
-	}
-	return "Extension connected; browser-agent jobs are ready."
+	return core.BuildHint(connected, supports)
 }
 
-// computeSupportsBrowserAgent requires feature "browser-agent" and
-// version ≥ MinBrowserAgentVersion (0.0.0 after product/extension version unify).
+// computeSupportsBrowserAgent requires feature browser-agent and version >= floor.
 func computeSupportsBrowserAgent(version string, features []string) bool {
-	has := false
-	for _, f := range features {
-		if f == FeatureBrowserAgent {
-			has = true
-			break
-		}
-	}
-	if !has {
-		return false
-	}
-	return versionGTE(version, MinBrowserAgentVersion)
+	return core.ComputeSupportsBrowserAgent(version, features)
 }
 
 func versionGTE(v, min string) bool {
-	vp := parseSemver(v)
-	mp := parseSemver(min)
-	for i := 0; i < 3; i++ {
-		if vp[i] > mp[i] {
-			return true
-		}
-		if vp[i] < mp[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func parseSemver(s string) [3]int {
-	var out [3]int
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return out
-	}
-	if i := strings.IndexAny(s, "-+"); i >= 0 {
-		s = s[:i]
-	}
-	parts := strings.Split(s, ".")
-	for i := 0; i < 3 && i < len(parts); i++ {
-		n := 0
-		for _, c := range parts[i] {
-			if c < '0' || c > '9' {
-				break
-			}
-			n = n*10 + int(c-'0')
-		}
-		out[i] = n
-	}
-	return out
+	return core.VersionGTE(v, min)
 }

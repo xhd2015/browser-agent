@@ -3,9 +3,9 @@ package browseragent
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/xhd2015/browser-agent/browseragent/core"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
@@ -15,7 +15,7 @@ const SessionLogFileName = "log.jsonl"
 
 // SessionLogPath returns sessions/<id>/log.jsonl.
 func SessionLogPath(baseDir, sessionID string) string {
-	return filepath.Join(SessionDirPath(baseDir, sessionID), SessionLogFileName)
+	return core.SessionLogPath(baseDir, sessionID)
 }
 
 // AppendSessionLog appends one JSON object as a line to the session log.jsonl.
@@ -103,36 +103,5 @@ func ReadSessionLogLines(baseDir, sessionID string, tail int) ([]string, error) 
 
 // FormatSessionLogPretty turns one JSONL object into a short human line.
 func FormatSessionLogPretty(line string) string {
-	var m map[string]any
-	if err := json.Unmarshal([]byte(line), &m); err != nil {
-		return line
-	}
-	ts, _ := m["ts"].(string)
-	level, _ := m["level"].(string)
-	msg, _ := m["msg"].(string)
-	if ts == "" {
-		ts = "-"
-	}
-	if level == "" {
-		level = "info"
-	}
-	if msg == "" {
-		msg = "?"
-	}
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		if k == "ts" || k == "level" || k == "msg" {
-			continue
-		}
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, fmt.Sprintf("%s=%v", k, m[k]))
-	}
-	if len(parts) == 0 {
-		return fmt.Sprintf("%s %s %s", ts, level, msg)
-	}
-	return fmt.Sprintf("%s %s %s %s", ts, level, msg, strings.Join(parts, " "))
+	return core.FormatSessionLogPretty(line)
 }

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xhd2015/browser-agent/browseragent/core"
 	inj "github.com/xhd2015/browser-agent/browseragent/inject"
 )
 
@@ -236,15 +237,7 @@ func waitDaemonReady(cfg EnsureDaemonConfig, wantAddr string, timeout time.Durat
 }
 
 func daemonMetaBaseURL(meta DaemonMeta) string {
-	baseURL := strings.TrimRight(strings.TrimSpace(meta.BaseURL), "/")
-	if baseURL != "" {
-		return baseURL
-	}
-	addr := strings.TrimSpace(meta.Addr)
-	if addr == "" {
-		return ""
-	}
-	return "http://" + addr
+	return core.DaemonMetaBaseURL(meta)
 }
 
 func tryReuseDaemon(baseDir, wantAddr string) (DaemonMeta, bool, error) {
@@ -503,17 +496,12 @@ func SessionNew(cfg SessionNewConfig) error {
 }
 
 // normalizeSessionNewBrowser returns "chrome" or "firefox".
-// Empty / omitted browser defaults to chrome.
 func normalizeSessionNewBrowser(browser string) (string, error) {
-	b := strings.ToLower(strings.TrimSpace(browser))
-	switch b {
-	case "", "chrome":
-		return "chrome", nil
-	case "firefox":
-		return "firefox", nil
-	default:
+	b, err := core.NormalizeBrowser(browser)
+	if err != nil {
 		return "", fmt.Errorf("unknown browser %q", browser)
 	}
+	return b, nil
 }
 
 // ensureSessionNewExtension extracts the canonical extension for the selected browser.
@@ -624,105 +612,20 @@ func formatSessionNewOutput(w io.Writer, result *postCreateSessionResult, baseUR
 	if result == nil {
 		return fmt.Errorf("missing create session result")
 	}
-	if strings.EqualFold(strings.TrimSpace(browser), "firefox") {
-		return formatSessionNewFirefoxOutput(w, result, baseURL, extPath)
-	}
-	lines := []string{
-		fmt.Sprintf("session-id: %s", result.SessionID),
-		"",
-		fmt.Sprintf("export BROWSER_AGENT_SESSION_ID=%s", result.SessionID),
-		"",
-		fmt.Sprintf("Session URL: %s", result.SessionURL),
-		fmt.Sprintf("Control:     %s", baseURL),
-	}
-	if strings.TrimSpace(adhocDataDir) != "" {
-		lines = append(lines,
-			fmt.Sprintf("profile:     adhoc  %s", adhocDataDir),
-			"",
-			"Extension:",
-			fmt.Sprintf("  path    %s", extPath),
-			"  loaded  via --load-extension (adhoc profile; no Load unpacked needed)",
-		)
-	} else {
-		lines = append(lines,
-			"",
-			"Extension:",
-			fmt.Sprintf("  path    %s", extPath),
-			"  install browser-agent install-chrome-extension",
-			"",
-			"Note:",
-			"  Chrome 137+ cannot auto-load extensions. Load unpacked once in your Chrome",
-			"  (chrome://extensions → Developer mode → Load unpacked → path above).",
-		)
-	}
-	lines = append(lines,
-		"",
-		"Next:",
-		fmt.Sprintf("  browser-agent session info --session-id %s", result.SessionID),
-		fmt.Sprintf("  browser-agent session eval --session-id %s 'document.title'", result.SessionID),
-		fmt.Sprintf("  browser-agent session run --session-id %s script.js", result.SessionID),
-		fmt.Sprintf("  browser-agent session log --session-id %s", result.SessionID),
-		fmt.Sprintf("  browser-agent session logs --session-id %s", result.SessionID),
-		fmt.Sprintf("  browser-agent session screenshot --session-id %s -o out.png", result.SessionID),
-		fmt.Sprintf("  browser-agent session cdp --session-id %s Page.navigate '{\"url\":\"https://example.com\"}'", result.SessionID),
-		"",
-	)
-	for _, line := range lines {
-		if _, err := fmt.Fprintln(w, strings.TrimRight(line, "\n")); err != nil {
-			return err
-		}
-	}
-	return nil
+	out := core.FormatSessionNewOutput(core.SessionNewResult{
+		SessionID:            result.SessionID,
+		SessionURL:           result.SessionURL,
+		BaseURL:              baseURL,
+		Browser:              browser,
+		ExtensionInstallPath: extPath,
+		AdhocDataDir:         adhocDataDir,
+	})
+	_, err := io.WriteString(w, out)
+	return err
 }
 
 func formatSessionNewFirefoxOutput(w io.Writer, result *postCreateSessionResult, baseURL, extPath string) error {
-	if w == nil {
-		w = io.Discard
-	}
-	if result == nil {
-		return fmt.Errorf("missing create session result")
-	}
-	lines := []string{
-		fmt.Sprintf("session-id: %s", result.SessionID),
-		"",
-		fmt.Sprintf("export BROWSER_AGENT_SESSION_ID=%s", result.SessionID),
-		"",
-		fmt.Sprintf("Session URL: %s", result.SessionURL),
-		fmt.Sprintf("Control:     %s", baseURL),
-		fmt.Sprintf("browser:     firefox"),
-		"",
-		"Extension:",
-		fmt.Sprintf("  path    %s", extPath),
-		"  install browser-agent install-firefox-extension",
-		"",
-		"Install / load the temporary add-on:",
-		"",
-		"  1. Open about:debugging#/runtime/this-firefox",
-		"     (or type about:debugging in the address bar → This Firefox)",
-		"  2. Click Load Temporary Add-on…",
-		"  3. Select this folder's manifest.json:",
-		"",
-		fmt.Sprintf("     %s", extPath),
-		"",
-		"Note: temporary add-ons unload when Firefox restarts — re-run",
-		"install-firefox-extension and Load Temporary Add-on after a restart.",
-		"",
-		"Next:",
-		fmt.Sprintf("  browser-agent session info --session-id %s", result.SessionID),
-		fmt.Sprintf("  browser-agent session eval --session-id %s 'document.title'", result.SessionID),
-		fmt.Sprintf("  browser-agent session run --session-id %s script.js", result.SessionID),
-		fmt.Sprintf("  browser-agent session log --session-id %s", result.SessionID),
-		fmt.Sprintf("  browser-agent session logs --session-id %s", result.SessionID),
-		fmt.Sprintf("  browser-agent session screenshot --session-id %s -o out.png", result.SessionID),
-		fmt.Sprintf("  browser-agent session cdp --session-id %s Page.navigate '{\"url\":\"https://example.com\"}'", result.SessionID),
-		"",
-	}
-	for _, line := range lines {
-		if _, err := fmt.Fprintln(w, strings.TrimRight(line, "\n")); err != nil {
-			return err
-		}
-	}
-	return nil
+	return formatSessionNewOutput(w, result, baseURL, extPath, "firefox", "")
 }
 
 // extensionTimeoutUserHandling is the fixed stderr banner after a soft wait
@@ -733,64 +636,14 @@ const extensionTimeoutUserHandling = "Please run or ask user to run manually: th
 // already waiting for extension connection (agents tend to spam session new).
 const waitingExtensionWarnThreshold = 3
 
-// isReceivingEndError reports Chrome's classic "service worker not listening"
-// last_error from attach stage tracking.
+// isReceivingEndError reports Chrome's classic "service worker not listening" last_error.
 func isReceivingEndError(err string) bool {
-	return strings.Contains(strings.ToLower(err), "receiving end does not exist")
+	return core.IsReceivingEndError(err)
 }
 
-// formatExtensionTimeoutHelp returns stderr lines after the soft wait timeout
-// warning. browser is "chrome" or "firefox"; extPath, sessionID, and lastError
-// may be empty. When lastError is Receiving end, Chrome guidance leads with
-// reload/popup (SW asleep) before install steps.
+// formatExtensionTimeoutHelp returns stderr lines after the soft wait timeout warning.
 func formatExtensionTimeoutHelp(browser, extPath, sessionID, lastError string) string {
-	browser = strings.ToLower(strings.TrimSpace(browser))
-	extPath = strings.TrimSpace(extPath)
-	sessionID = strings.TrimSpace(sessionID)
-
-	var b strings.Builder
-	b.WriteString(extensionTimeoutUserHandling)
-	b.WriteByte('\n')
-	b.WriteByte('\n')
-
-	if browser != "firefox" && isReceivingEndError(lastError) {
-		b.WriteString("  Extension service worker looks asleep (Receiving end does not exist).\n")
-		b.WriteString("  Open the Browser Agent toolbar popup, or chrome://extensions → Browser Agent → Reload.\n")
-		b.WriteString("  Or omit --no-wakeup-workaround (background wakeup is on by default).\n")
-		b.WriteString("  Keep the /go?session= tab open; do not run session new again.\n")
-		b.WriteByte('\n')
-	}
-
-	if browser == "firefox" {
-		b.WriteString("  browser-agent install-firefox-extension\n")
-		b.WriteByte('\n')
-		b.WriteString("  Or temporary add-on: about:debugging#/runtime/this-firefox → Load Temporary Add-on…\n")
-		if extPath != "" {
-			b.WriteString("    ")
-			b.WriteString(extPath)
-			b.WriteByte('\n')
-		}
-	} else {
-		b.WriteString("  browser-agent install-chrome-extension\n")
-		b.WriteByte('\n')
-		b.WriteString("  Or load unpacked: chrome://extensions → Developer mode → Load unpacked →\n")
-		if extPath != "" {
-			b.WriteString("    ")
-			b.WriteString(extPath)
-			b.WriteByte('\n')
-		}
-	}
-
-	b.WriteByte('\n')
-	b.WriteString("  Then reuse the same session (do not session new again):\n")
-	if sessionID != "" {
-		b.WriteString("    browser-agent session info --session-id ")
-		b.WriteString(sessionID)
-		b.WriteByte('\n')
-	} else {
-		b.WriteString("    browser-agent session info --session-id <session-id>\n")
-	}
-	return b.String()
+	return core.FormatExtensionTimeoutHelp(browser, extPath, sessionID, lastError)
 }
 
 // warnIfManyWaitingSessions prints a stderr warning when many daemon sessions
@@ -817,26 +670,9 @@ func warnIfManyWaitingSessions(baseURL string, stderr io.Writer) {
 
 // SW wakeup during attach wait: open chrome-extension://…/wakeup.html once when
 // still stuck at register_sent (MV3 SW often ignores page sendMessage/Port).
-const (
-	swWakeupMinElapsed  = 2 * time.Second
-	swWakeupMinAttempts = 5
-)
-
 // shouldOpenSWWakeup reports whether the one-shot extension wakeup page should open.
 func shouldOpenSWWakeup(elapsed time.Duration, stage string, attempts int, alreadyOpened bool) bool {
-	if alreadyOpened {
-		return false
-	}
-	if stage != AttachStageRegisterSent {
-		return false
-	}
-	if elapsed < swWakeupMinElapsed {
-		return false
-	}
-	if attempts < swWakeupMinAttempts {
-		return false
-	}
-	return true
+	return core.ShouldOpenSWWakeup(elapsed, stage, attempts, alreadyOpened)
 }
 
 // waitForExtensionConnection polls GET /v1/session?session=<id> every 500ms until

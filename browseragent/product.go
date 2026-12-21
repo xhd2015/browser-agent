@@ -1,48 +1,42 @@
+package browseragent
+
+import "github.com/xhd2015/browser-agent/browseragent/core"
+
 // Package browseragent implements the browser-agent control plane:
 // session resolve, job queue/RPC, WebSocket extension control, and session UI.
-package browseragent
 
 const (
 	// ProductName is the CLI / product display name.
-	ProductName = "browser-agent"
+	ProductName = core.ProductName
 	// FeatureBrowserAgent is the capability advertised by the extension hello.
-	FeatureBrowserAgent = "browser-agent"
+	FeatureBrowserAgent = core.FeatureBrowserAgent
 	// MinBrowserAgentVersion is the floor for supports_browser_agent.
-	// After VERSION.txt unify, extension package version matches the product
-	// version (e.g. 0.3.1). Floor must stay below 0.x product numbers; the old
-	// extension-only scheme used 1.0.0+ and rejected unified 0.x hellos.
-	MinBrowserAgentVersion = "0.0.0"
+	MinBrowserAgentVersion = core.MinBrowserAgentVersion
 
-	// Session phases
-	PhaseWaitingExtension   = "waiting_extension"
-	PhaseExtensionConnected = "extension_connected"
+	// Session phases.
+	PhaseWaitingExtension   = core.PhaseWaitingExtension
+	PhaseExtensionConnected = core.PhaseExtensionConnected
 
-	// Job statuses
-	JobStatusQueued  = "queued"
-	JobStatusRunning = "running"
-	JobStatusDone    = "done"
-	JobStatusFailed  = "failed"
-	JobStatusExpired = "expired"
+	// Job statuses.
+	JobStatusQueued  = core.JobStatusQueued
+	JobStatusRunning = core.JobStatusRunning
+	JobStatusDone    = core.JobStatusDone
+	JobStatusFailed  = core.JobStatusFailed
+	JobStatusExpired = core.JobStatusExpired
 
 	// Canonical job type strings (shared with CLI / extension / react protocol).
-	JobTypeInfo       = "info"
-	JobTypeEval       = "eval"
-	JobTypeRun        = "run"
-	JobTypeLogs       = "logs"
-	JobTypeScreenshot = "screenshot"
-	JobTypeCDP        = "cdp"
-	JobTypeCreateTab  = "create_tab"
-	JobTypeHARStart   = "har_start"
-	JobTypeHAREnd     = "har_end"
+	JobTypeInfo       = core.JobTypeInfo
+	JobTypeEval       = core.JobTypeEval
+	JobTypeRun        = core.JobTypeRun
+	JobTypeLogs       = core.JobTypeLogs
+	JobTypeScreenshot = core.JobTypeScreenshot
+	JobTypeCDP        = core.JobTypeCDP
+	JobTypeCreateTab  = core.JobTypeCreateTab
+	JobTypeHARStart   = core.JobTypeHARStart
+	JobTypeHAREnd     = core.JobTypeHAREnd
 )
 
-// IsKnownJobType reports whether s is a canonical job type string
-// (exact lowercase match).
+// IsKnownJobType reports whether s is a canonical job type string.
 func IsKnownJobType(s string) bool {
-	switch s {
-	case JobTypeInfo, JobTypeEval, JobTypeRun, JobTypeLogs, JobTypeScreenshot, JobTypeCDP, JobTypeCreateTab, JobTypeHARStart, JobTypeHAREnd:
-		return true
-	default:
-		return false
-	}
+	return core.IsKnownJobType(s)
 }

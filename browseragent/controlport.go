@@ -10,18 +10,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/xhd2015/browser-agent/browseragent/core"
 )
 
 // ComposeControlAddr joins host and port into host:port, applying product defaults.
 func ComposeControlAddr(host string, port int) string {
-	host = strings.TrimSpace(host)
-	if host == "" {
-		host = DefaultControlHost
-	}
-	if port <= 0 {
-		port = DefaultControlPort
-	}
-	return net.JoinHostPort(host, strconv.Itoa(port))
+	return core.ComposeControlAddr(host, port)
 }
 
 // ResolveEnsureAddr returns the control listen address for EnsureDaemon/spawn paths.

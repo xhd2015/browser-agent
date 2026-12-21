@@ -1,26 +1,18 @@
 package browseragent
 
 import (
-	"fmt"
-	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/xhd2015/browser-agent/browseragent/core"
 )
 
 // ResolveSessionID picks a session id for CLI/side-commands.
 // Priority: flag (when flagSet) → non-empty env (when envSet) → error mentioning both.
 func ResolveSessionID(flagValue string, flagSet bool, envValue string, envSet bool) (string, error) {
-	if flagSet {
-		return flagValue, nil
-	}
-	if envSet {
-		if v := strings.TrimSpace(envValue); v != "" {
-			return v, nil
-		}
-	}
-	return "", fmt.Errorf("session id required: pass --session-id or set BROWSER_AGENT_SESSION_ID")
+	return core.ResolveSessionID(flagValue, flagSet, envValue, envSet)
 }
 
 // ResolveControlBaseURLWithHostPort picks the control plane base URL for session side-commands.
@@ -75,7 +67,7 @@ func defaultCLIBaseDir() string {
 	if err != nil {
 		home = os.TempDir()
 	}
-	return filepath.Join(home, ".tmp", "browser-agent")
+	return core.DefaultCLIBaseDir(home)
 }
 
 // resolveCLIBaseDir reads --base-dir from args or returns the default parent directory.
@@ -112,20 +104,5 @@ func flagInt(args []string, name string) int {
 }
 
 func parseHostPortFromAddr(addr string) (host string, port int) {
-	addr = strings.TrimSpace(addr)
-	if addr == "" {
-		return DefaultControlHost, DefaultControlPort
-	}
-	if strings.HasPrefix(addr, "http://") || strings.HasPrefix(addr, "https://") {
-		addr = strings.TrimPrefix(strings.TrimPrefix(addr, "https://"), "http://")
-	}
-	h, p, err := net.SplitHostPort(addr)
-	if err != nil {
-		return DefaultControlHost, DefaultControlPort
-	}
-	port, _ = strconv.Atoi(p)
-	if port == 0 {
-		port = DefaultControlPort
-	}
-	return h, port
+	return core.ParseHostPortFromAddr(addr)
 }

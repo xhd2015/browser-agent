@@ -3,28 +3,30 @@ package browseragent
 import (
 	"strings"
 	"time"
+
+	"github.com/xhd2015/browser-agent/browseragent/core"
 )
 
 // Attach stage pipeline for Chrome cold-start diagnosis.
 // Monotonic while attaching; reset toward page_open on disconnect.
 const (
-	AttachStageNoPage       = "no_page"
-	AttachStagePageOpen     = "page_open"
-	AttachStageRegisterSent = "register_sent"
-	AttachStageSWAck        = "sw_ack"
-	AttachStageWSConnecting = "ws_connecting"
-	AttachStageWSOpen       = "ws_open"
-	AttachStageHello        = "hello"
-	AttachStageReady        = "ready"
+	AttachStageNoPage       = core.AttachStageNoPage
+	AttachStagePageOpen     = core.AttachStagePageOpen
+	AttachStageRegisterSent = core.AttachStageRegisterSent
+	AttachStageSWAck        = core.AttachStageSWAck
+	AttachStageWSConnecting = core.AttachStageWSConnecting
+	AttachStageWSOpen       = core.AttachStageWSOpen
+	AttachStageHello        = core.AttachStageHello
+	AttachStageReady        = core.AttachStageReady
 )
 
 // Default adaptive wait for session new (when WaitExtensionTimeout is unset).
 // Base/cap are 1m+10s so a cold MV3 SW can be woken by the extension's 1-minute
 // chrome.alarms heal before soft timeout (tab events alone do not start the SW).
 const (
-	DefaultAttachWaitBase  = 70 * time.Second // 1m + 10s
-	DefaultAttachWaitGrant = 10 * time.Second
-	DefaultAttachWaitCap   = 70 * time.Second // 1m + 10s
+	DefaultAttachWaitBase  = core.DefaultAttachWaitBase
+	DefaultAttachWaitGrant = core.DefaultAttachWaitGrant
+	DefaultAttachWaitCap   = core.DefaultAttachWaitCap
 )
 
 // attachState is ephemeral per-session cold-start progress (not persisted).
@@ -36,12 +38,7 @@ type attachState struct {
 }
 
 // sessionAttach is the JSON shape exposed on GET /v1/session.
-type sessionAttach struct {
-	Stage            string    `json:"stage,omitempty"`
-	LastError        string    `json:"last_error,omitempty"`
-	RegisterAttempts int       `json:"register_attempts,omitempty"`
-	UpdatedAt        time.Time `json:"updated_at,omitempty"`
-}
+type sessionAttach = core.SessionAttach
 
 // AttachEvent is POST /v1/ext/attach body (page / content script / tests).
 type AttachEvent struct {
@@ -52,34 +49,11 @@ type AttachEvent struct {
 }
 
 func attachStageRank(stage string) int {
-	switch strings.TrimSpace(stage) {
-	case AttachStageNoPage:
-		return 0
-	case AttachStagePageOpen:
-		return 1
-	case AttachStageRegisterSent:
-		return 2
-	case AttachStageSWAck:
-		return 3
-	case AttachStageWSConnecting:
-		return 4
-	case AttachStageWSOpen:
-		return 5
-	case AttachStageHello:
-		return 6
-	case AttachStageReady:
-		return 7
-	default:
-		return -1
-	}
+	return core.AttachStageRank(stage)
 }
 
 func normalizeAttachStage(stage string) string {
-	s := strings.TrimSpace(stage)
-	if attachStageRank(s) < 0 {
-		return ""
-	}
-	return s
+	return core.NormalizeAttachStage(stage)
 }
 
 // applyAttachEvent merges an attach event. Stage only moves forward (or stays).
@@ -208,18 +182,7 @@ func (s *session) snapshotAttach() *sessionAttach {
 	return out
 }
 
-// attachDeadline computes adaptive wait: base with no progress, +grant per
-// stage advance, hard-capped at cap. Explicit WaitExtensionTimeout becomes cap
-// (and shrinks base when smaller — doctests use 3s).
+// attachDeadline computes adaptive wait.
 func attachDeadline(explicitTimeout time.Duration) (base, grant, cap time.Duration) {
-	cap = DefaultAttachWaitCap
-	base = DefaultAttachWaitBase
-	grant = DefaultAttachWaitGrant
-	if explicitTimeout > 0 {
-		cap = explicitTimeout
-	}
-	if base > cap {
-		base = cap
-	}
-	return base, grant, cap
+	return core.AttachDeadline(explicitTimeout)
 }

@@ -7,43 +7,28 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/xhd2015/browser-agent/browseragent/core"
 )
 
 // Extension log files under the daemon base dir (unified SW — not per-session).
 const (
-	ExtensionLogChromeFile  = "extension-chrome.log.jsonl"
-	ExtensionLogFirefoxFile = "extension-firefox.log.jsonl"
+	ExtensionLogChromeFile  = core.ExtensionLogChromeFile
+	ExtensionLogFirefoxFile = core.ExtensionLogFirefoxFile
 )
 
 // NormalizeExtensionLogBrowser returns "chrome" or "firefox".
 func NormalizeExtensionLogBrowser(browser string) string {
-	switch strings.ToLower(strings.TrimSpace(browser)) {
-	case "firefox", "ff":
-		return "firefox"
-	default:
-		return "chrome"
-	}
+	return core.NormalizeExtensionLogBrowser(browser)
 }
 
 // ExtensionLogPath returns {baseDir}/extension-{chrome|firefox}.log.jsonl.
 func ExtensionLogPath(baseDir, browser string) string {
-	name := ExtensionLogChromeFile
-	if NormalizeExtensionLogBrowser(browser) == "firefox" {
-		name = ExtensionLogFirefoxFile
-	}
-	return filepath.Join(baseDir, name)
+	return core.ExtensionLogPath(baseDir, browser)
 }
 
 // ExtensionLogEvent is POST /v1/ext/log body (and JSONL record shape).
-type ExtensionLogEvent struct {
-	Browser   string `json:"browser,omitempty"`
-	SessionID string `json:"session_id,omitempty"`
-	Level     string `json:"level,omitempty"`
-	Msg       string `json:"msg"`
-	Detail    any    `json:"detail,omitempty"`
-	TS        string `json:"ts,omitempty"`
-	Source    string `json:"source,omitempty"`
-}
+type ExtensionLogEvent = core.ExtensionLogEvent
 
 // AppendExtensionLog appends one JSON line to the browser-scoped extension log.
 func AppendExtensionLog(baseDir string, ev ExtensionLogEvent) error {
